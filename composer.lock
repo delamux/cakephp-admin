@@ -262,12 +262,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/delamux/CakeDC-users",
-                "reference": "d34f31f16845717e9bbf44180a884af2cdab5729"
+                "reference": "5ac042ff5f697dbb8addeb37d7e60d21480743cf"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/delamux/CakeDC-users/zipball/d34f31f16845717e9bbf44180a884af2cdab5729",
-                "reference": "d34f31f16845717e9bbf44180a884af2cdab5729",
+                "url": "https://api.github.com/repos/delamux/CakeDC-users/zipball/5ac042ff5f697dbb8addeb37d7e60d21480743cf",
+                "reference": "5ac042ff5f697dbb8addeb37d7e60d21480743cf",
                 "shasum": ""
             },
             "require": {
@@ -389,7 +389,7 @@
                 "issues": "https://github.com/CakeDC/users/issues",
                 "source": "https://github.com/CakeDC/users"
             },
-            "time": "2026-11-19T21:51:31+00:00"
+            "time": "2026-12-08T20:02:47+00:00"
         },
         {
             "name": "cakephp/authentication",
