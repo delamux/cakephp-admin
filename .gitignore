@@ -63,3 +63,9 @@ yarn-error.log
 # Uploaded files (App\Storage\Uploads): data, not code
 /storage/uploads/*
 !/storage/uploads/.gitkeep
+
+# Local tool versions (mise)
+mise.toml
+.mise.toml
+mise.local.toml
+.mise.local.toml
