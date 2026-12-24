@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Domain\Storage;
 
 use Cake\Utility\Text;
+use InvalidArgumentException;
 
 /**
  * Where an uploaded file lives, relative to the storage root. One convention for every record:
@@ -34,7 +35,31 @@ final class StorageKey
      */
     public static function newFile(string $table, string $id, string $field, string $extension): self
     {
-        return new self($table . DS . $id . DS . $field . DS, Text::uuid() . '.' . $extension);
+        return new self(self::folderOf($table, $id) . self::segment($field) . DS, Text::uuid() . '.' . $extension);
+    }
+
+    /**
+     * @param string|null $dir Stored folder.
+     * @param string|null $file Stored file name.
+     * @return self|null Null when nothing is stored or the value would escape the root.
+     */
+    public static function fromStored(?string $dir, ?string $file): ?self
+    {
+        if (!$dir || !$file || str_contains($dir . $file, '..')) {
+            return null;
+        }
+
+        return new self($dir, $file);
+    }
+
+    /**
+     * @param string $table Table name.
+     * @param string $id Record id.
+     * @return string The folder holding every file of the record, with trailing separator.
+     */
+    public static function folderOf(string $table, string $id): string
+    {
+        return self::segment($table) . DS . self::segment($id) . DS;
     }
 
     /**
@@ -43,5 +68,19 @@ final class StorageKey
     public function path(): string
     {
         return $this->dir . $this->file;
+    }
+
+    /**
+     * @param string $segment One path segment.
+     * @return string The segment, when safe.
+     * @throws \InvalidArgumentException When it is empty or could leave its folder.
+     */
+    private static function segment(string $segment): string
+    {
+        if ($segment === '' || $segment === '..' || $segment === '.' || strpbrk($segment, '/\\') !== false) {
+            throw new InvalidArgumentException(sprintf('Unsafe storage path segment "%s".', $segment));
+        }
+
+        return $segment;
     }
 }
