@@ -50,6 +50,19 @@ final class StorageKeyTest extends TestCase
         StorageKey::newFile($table, $id, 'photo', 'webp');
     }
 
+    public static function unsafeExtensions(): array
+    {
+        return ['parent' => ['../x'], 'slash' => ['a/b'], 'empty' => [''], 'dotted' => ['tar.gz']];
+    }
+
+    #[DataProvider('unsafeExtensions')]
+    public function testRefusesAnExtensionThatIsNotPlainLettersOrDigits(string $extension): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        StorageKey::newFile('users', self::ID, 'photo', $extension);
+    }
+
     public function testRebuildsAKeyFromWhatTheRecordStores(): void
     {
         $dir = 'users' . DS . self::ID . DS . 'photo' . DS;

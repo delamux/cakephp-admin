@@ -35,7 +35,9 @@ final class StorageKey
      */
     public static function newFile(string $table, string $id, string $field, string $extension): self
     {
-        return new self(self::folderOf($table, $id) . self::segment($field) . DS, Text::uuid() . '.' . $extension);
+        $file = Text::uuid() . '.' . self::extension($extension);
+
+        return new self(self::folderOf($table, $id) . self::segment($field) . DS, $file);
     }
 
     /**
@@ -82,5 +84,19 @@ final class StorageKey
         }
 
         return $segment;
+    }
+
+    /**
+     * @param string $extension Extension, without the dot.
+     * @return string The same extension.
+     * @throws \InvalidArgumentException Unless it is only letters and digits.
+     */
+    private static function extension(string $extension): string
+    {
+        if (preg_match('/^[a-z0-9]+$/i', $extension) !== 1) {
+            throw new InvalidArgumentException(sprintf('Unsafe file extension "%s".', $extension));
+        }
+
+        return $extension;
     }
 }
