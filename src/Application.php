@@ -48,6 +48,8 @@ use App\UseCase\TwoFactor\TwoFactorSettings;
 use App\UseCase\Users\ChangeUserPhoto;
 use App\UseCase\Users\ChangeUserRole;
 use App\UseCase\Users\InviteUser;
+use App\UseCase\Users\OpenUserPhoto;
+use App\UseCase\Users\RemoveUserPhoto;
 use App\Webauthn\PasskeyLoginAdapter;
 use Cake\Core\Configure;
 use Cake\Core\ContainerInterface;
@@ -239,6 +241,9 @@ class Application extends BaseApplication
         $container->add(ChangeUserRole::class)->addArgument(UserRoleManager::class);
         $container->add(ChangeUserPhoto::class)
             ->addArguments([UsersTable::class, ImageStoragePort::class, ActivityLog::class]);
+        $container->add(RemoveUserPhoto::class)
+            ->addArguments([UsersTable::class, ImageStoragePort::class, ActivityLog::class]);
+        $container->add(OpenUserPhoto::class)->addArguments([UsersTable::class, ImageStoragePort::class]);
         $container->add(InviteUser::class);
         $container->add(ActiveSessions::class);
         $container->add(ConfirmPassword::class);

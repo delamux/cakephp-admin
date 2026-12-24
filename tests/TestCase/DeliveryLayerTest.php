@@ -13,6 +13,9 @@ use App\UseCase\Permissions\SyncPermissions;
 use App\UseCase\Permissions\UpdateRolePermissions;
 use App\UseCase\Port\ImageStoragePort;
 use App\UseCase\Roles\ManageRoles;
+use App\UseCase\Users\ChangeUserPhoto;
+use App\UseCase\Users\OpenUserPhoto;
+use App\UseCase\Users\RemoveUserPhoto;
 use Cake\TestSuite\TestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -72,6 +75,7 @@ class DeliveryLayerTest extends TestCase
             [
                 PermissionMatrix::class, UpdateRolePermissions::class, SyncPermissions::class,
                 PurgePermissionHistory::class, ManageRoles::class,
+                ChangeUserPhoto::class, RemoveUserPhoto::class, OpenUserPhoto::class,
                 PermissionsSyncCommand::class, PermissionsPurgeCommand::class,
             ] as $id
         ) {
