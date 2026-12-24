@@ -58,8 +58,7 @@ final class ChangeUserPhoto
             throw new PhotoRejected($error);
         }
 
-        $current = $this->users->find('photo', userId: $userId)->firstOrFail();
-        $previous = StorageKey::fromStored($current->get('photo_dir'), $current->get('photo'));
+        $previous = $this->users->photoKeyOf($userId);
         $key = StorageKey::newFile($this->users->getTable(), $userId, 'photo', 'webp');
         try {
             $this->images->store($this->squareWebp($file), $key->path());

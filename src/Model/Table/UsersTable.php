@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Model\Table;
 
+use App\Domain\Storage\StorageKey;
 use App\Model\Entity\User;
 use App\Service\UserRoleManager;
 use ArrayAccess;
@@ -230,9 +231,25 @@ class UsersTable extends BaseUsersTable
         if ((string)($actor['id'] ?? '') === $userId) {
             return true;
         }
-        $target = $this->find()->select(['id', 'role', 'is_superuser'])->where(['id' => $userId])->first();
+        $target = $this->find()
+            ->select(['id', 'role', 'is_superuser'])
+            ->where([$this->aliasField('id') => $userId])
+            ->first();
 
         return $target !== null && UserRoleManager::fromConfig()->canManage($actor, $target);
+    }
+
+    /**
+     * Where the user's photo is stored.
+     *
+     * @param string $userId User.
+     * @return \App\Domain\Storage\StorageKey|null Null without a photo (or without such a user).
+     */
+    public function photoKeyOf(string $userId): ?StorageKey
+    {
+        $user = $this->find('photo', userId: $userId)->first();
+
+        return $user === null ? null : StorageKey::fromStored($user->get('photo_dir'), $user->get('photo'));
     }
 
     /**

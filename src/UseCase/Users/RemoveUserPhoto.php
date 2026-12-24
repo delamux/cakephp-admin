@@ -4,7 +4,6 @@ declare(strict_types=1);
 namespace App\UseCase\Users;
 
 use App\Account\ActivityLog;
-use App\Domain\Storage\StorageKey;
 use App\Domain\Users\PhotoRejected;
 use App\Model\Table\UsersTable;
 use App\UseCase\Port\ImageStoragePort;
@@ -40,8 +39,7 @@ final class RemoveUserPhoto
         if (!$this->users->canChangePhotoOf($actor, $userId)) {
             throw new PhotoRejected(__('You cannot change the photo of this user.'));
         }
-        $user = $this->users->find('photo', userId: $userId)->firstOrFail();
-        $key = StorageKey::fromStored($user->get('photo_dir'), $user->get('photo'));
+        $key = $this->users->photoKeyOf($userId);
         if ($key === null) {
             return;
         }

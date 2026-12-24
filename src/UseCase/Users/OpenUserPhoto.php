@@ -3,7 +3,6 @@ declare(strict_types=1);
 
 namespace App\UseCase\Users;
 
-use App\Domain\Storage\StorageKey;
 use App\Model\Table\UsersTable;
 use App\UseCase\Port\ImageStoragePort;
 use Psr\Http\Message\StreamInterface;
@@ -28,8 +27,7 @@ final class OpenUserPhoto
      */
     public function execute(string $userId): ?StreamInterface
     {
-        $user = $this->users->find('photo', userId: $userId)->first();
-        $key = $user === null ? null : StorageKey::fromStored($user->get('photo_dir'), $user->get('photo'));
+        $key = $this->users->photoKeyOf($userId);
 
         return $key === null ? null : $this->images->open($key->path());
     }

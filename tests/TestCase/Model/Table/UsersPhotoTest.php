@@ -38,17 +38,44 @@ class UsersPhotoTest extends TestCase
         $this->assertSame($id, (string)$user->id);
     }
 
-    public function testSetsAndClearsThePhotoColumnsThoughTheyAreNotMassAssignable(): void
+    public function testSetsThePhotoColumnsThoughTheyAreNotMassAssignable(): void
     {
         $id = (string)$this->createUser()->id;
 
-        $this->assertTrue($this->users->setPhoto($id, 'users/' . $id . '/photo/', 'a.webp'));
+        $saved = $this->users->setPhoto($id, 'users/' . $id . '/photo/', 'a.webp');
+
         $user = $this->users->get($id);
+        $this->assertTrue($saved);
         $this->assertSame(['users/' . $id . '/photo/', 'a.webp'], [$user->photo_dir, $user->photo]);
+    }
+
+    public function testClearsThePhotoColumns(): void
+    {
+        $id = (string)$this->createUser()->id;
+        $this->users->setPhoto($id, 'users/' . $id . '/photo/', 'a.webp');
 
         $this->users->clearPhoto($id);
+
         $user = $this->users->get($id);
         $this->assertSame([null, null], [$user->photo_dir, $user->photo]);
+    }
+
+    public function testThePhotoKeyPointsToTheStoredFile(): void
+    {
+        $id = (string)$this->createUser()->id;
+        $this->users->setPhoto($id, 'users/' . $id . '/photo/', 'a.webp');
+
+        $key = $this->users->photoKeyOf($id);
+
+        $this->assertSame('users/' . $id . '/photo/a.webp', $key?->path());
+    }
+
+    public function testThereIsNoPhotoKeyWithoutAPhotoOrAUser(): void
+    {
+        $id = (string)$this->createUser()->id;
+
+        $this->assertNull($this->users->photoKeyOf($id));
+        $this->assertNull($this->users->photoKeyOf('00000000-0000-4000-8000-000000000000'));
     }
 
     public function testSettingThePhotoReportsAnAbortedSave(): void
