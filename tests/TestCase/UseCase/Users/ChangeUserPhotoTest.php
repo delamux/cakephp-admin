@@ -9,6 +9,7 @@ use App\Model\Table\UsersTable;
 use App\Test\TestCase\ImageUploadTrait;
 use App\Test\TestCase\UserFactoryTrait;
 use App\UseCase\Users\ChangeUserPhoto;
+use Cake\Event\EventInterface;
 use Cake\TestSuite\TestCase;
 use Laminas\Diactoros\UploadedFile;
 
@@ -93,6 +94,61 @@ class ChangeUserPhotoTest extends TestCase
             fn() => $this->changePhoto->execute($user->toArray(), (string)$user->id, $script),
         );
         $this->assertNull($this->users->get((string)$user->id)->photo);
+    }
+
+    public function testReplacingDeletesThePreviousFileOnceTheNewOneIsSaved(): void
+    {
+        $user = $this->createUser();
+        $id = (string)$user->id;
+        $this->changePhoto->execute($user->toArray(), $id, $this->upload());
+        $first = $this->storedKey($id);
+
+        $this->changePhoto->execute($user->toArray(), $id, $this->upload('png'));
+
+        $second = $this->storedKey($id);
+        $this->assertNotSame($first, $second);
+        $this->assertSame([$second], array_keys($this->images->files));
+    }
+
+    public function testAFailedSaveDeletesTheNewFileAndKeepsThePreviousPhoto(): void
+    {
+        $user = $this->createUser();
+        $id = (string)$user->id;
+        $this->changePhoto->execute($user->toArray(), $id, $this->upload());
+        $first = $this->storedKey($id);
+        $this->users->getEventManager()->on('Model.beforeSave', function (EventInterface $event): void {
+            $event->stopPropagation();
+            $event->setResult(false);
+        });
+
+        try {
+            $this->changePhoto->execute($user->toArray(), $id, $this->upload('png'));
+            $this->fail('Expected PhotoRejected');
+        } catch (PhotoRejected $e) {
+            $this->assertSame('The photo could not be saved. Try again.', $e->getMessage());
+        }
+
+        $this->assertSame($first, $this->storedKey($id), 'Record unchanged');
+        $this->assertSame([$first], array_keys($this->images->files), 'New file gone, previous kept');
+    }
+
+    public function testAStorageFailureLeavesTheUserUnchanged(): void
+    {
+        $user = $this->createUser();
+        $this->images->failOnStore = true;
+
+        $this->assertRejected(
+            'The photo could not be saved. Try again.',
+            fn() => $this->changePhoto->execute($user->toArray(), (string)$user->id, $this->upload()),
+        );
+        $this->assertNull($this->users->get((string)$user->id)->photo);
+    }
+
+    private function storedKey(string $id): string
+    {
+        $user = $this->users->get($id);
+
+        return $user->photo_dir . $user->photo;
     }
 
     private function assertRejected(string $message, callable $change): void
