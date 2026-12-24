@@ -36,8 +36,9 @@ final class LocalDiskImageStorageAdapter implements ImageStoragePort
         $target = $this->path($key);
         $dir = dirname($target);
         // phpcs:ignore Generic.PHP.NoSilencedErrors.Discouraged -- a failure becomes ImageStorageFailed
-        if (!is_readable($sourcePath) || (!is_dir($dir) && !@mkdir($dir, 0775, true)) || !@copy($sourcePath, $target)) {
-            throw new ImageStorageFailed(sprintf('Could not store "%s".', $key));
+        if (!is_readable($sourcePath) || (!@mkdir($dir, 0775, true) && !is_dir($dir)) || !@copy($sourcePath, $target)) {
+            $reason = error_get_last()['message'] ?? 'unreadable source';
+            throw new ImageStorageFailed(sprintf('Could not store "%s": %s', $key, $reason));
         }
     }
 

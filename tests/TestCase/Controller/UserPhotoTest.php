@@ -200,6 +200,7 @@ class UserPhotoTest extends TestCase
         $this->assertContentType('image/webp');
         $this->assertHeaderContains('Cache-Control', 'private');
         $this->assertSame((string)file_get_contents($this->storedFile($user)), (string)$this->_response->getBody());
+        $this->assertHeader('Content-Length', (string)filesize($this->storedFile($user)));
 
         $this->get('/profile');
         $this->assertResponseContains('/user-photo/show/' . $user->id . '?v=');

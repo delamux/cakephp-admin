@@ -89,10 +89,13 @@ class UserPhotoController extends AppController
             throw new NotFoundException();
         }
 
-        return $this->response
+        $response = $this->response
             ->withBody($photo)
             ->withType('webp')
             ->withHeader('Cache-Control', 'private, max-age=31536000, immutable');
+        $size = $photo->getSize();
+
+        return $size === null ? $response : $response->withHeader('Content-Length', (string)$size);
     }
 
     /**
