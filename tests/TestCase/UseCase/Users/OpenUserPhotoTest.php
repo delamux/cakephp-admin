@@ -45,14 +45,23 @@ class OpenUserPhotoTest extends TestCase
         $this->assertSame('image bytes', (string)$this->openPhoto->execute($id));
     }
 
-    public function testNothingWhenThereIsNoPhotoOrItsFileIsMissing(): void
+    public function testFindsNothingWhenTheUserHasNoPhoto(): void
     {
         $id = (string)$this->createUser()->id;
-        $this->assertNull($this->openPhoto->execute($id), 'No photo');
 
-        $this->users->setPhoto($id, 'users' . DS . $id . DS . 'photo' . DS, 'gone.webp');
-        $this->assertNull($this->openPhoto->execute($id), 'File missing');
+        $this->assertNull($this->openPhoto->execute($id));
+    }
 
-        $this->assertNull($this->openPhoto->execute('00000000-0000-4000-8000-000000000000'), 'Unknown user');
+    public function testFindsNothingWhenThePhotoFileIsMissing(): void
+    {
+        $id = (string)$this->createUser()->id;
+        $this->users->setPhoto($id, 'users/' . $id . '/photo/', 'gone.webp');
+
+        $this->assertNull($this->openPhoto->execute($id));
+    }
+
+    public function testFindsNothingForAnUnknownUser(): void
+    {
+        $this->assertNull($this->openPhoto->execute('00000000-0000-4000-8000-000000000000'));
     }
 }

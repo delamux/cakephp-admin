@@ -115,6 +115,8 @@ It is unused after this change. Removing it from `composer.json` (it also pulls 
 - [The CakeDC delete path does not fire `afterDeleteCommit` (non-atomic delete or an outer transaction left open)] → An integration test deletes through `UsersTable::delete()`, as the plugin does. A second test checks that a rollback keeps the files.
 - [A crash between the save and the old-file deletion leaves an orphan old file] → Acceptable: an orphan wastes space but never breaks a record. A later maintenance command could sweep unreferenced files.
 - [`OpenUserPhoto` is a thin UseCase that is not reused] → Justified because the controller must not depend on the port. If the review disagrees, the fallback is to let the controller depend on the port, which is a reviewer call and not an `ArchitectureTest` rule.
+- [The activity entry is saved after the photo change, outside a transaction] → Unchanged from before this change: if `ActivityLog::record()` throws, the photo is already changed and the user sees an error. Accepted; wrapping both in one transaction would also have to defer the file deletions until after the commit.
+- [Deleting a user's files fails after the deletion committed] → `UserFilesListener` logs the error and leaves the folder as an orphan instead of turning a completed deletion into a 500.
 - [Behaviour drift while replacing the behavior] → `UserPhotoTest` stays as the acceptance suite. Only `testTheNamingConventionIsGenericForAnyTableAndField` is replaced by a `StorageKey` unit test, because `Uploads::imageField()` disappears.
 
 ## Migration Plan
