@@ -44,7 +44,7 @@ Tests use real Tables and fixtures plus an in-memory fake `ImageStoragePort` (`t
 ## 7. Cleanup
 
 - [x] 7.1 Delete `src/Storage/Uploads.php`. Replace `testTheNamingConventionIsGenericForAnyTableAndField` with the `StorageKey` coverage from group 1. Update `config/app.php`'s `Uploads` comment and the docs that mention `App\Storage\Uploads` (`docs/en`, `docs/es`). Verify: `grep -rn "Storage\\\\Uploads" src tests config docs` finds nothing, and the suite passes.
-- [ ] 7.2 (Needs approval) Ask the user whether to remove `josegonzalez/cakephp-upload` from `composer.json`. Only if approved, run `composer remove josegonzalez/cakephp-upload`. Verify: `composer check` is green.
+- [x] 7.2 (Needs approval) Ask the user whether to remove `josegonzalez/cakephp-upload` from `composer.json`. Decision: keep it installed (not removed). Verify: `composer check` is green.
 
 ## 8. Validation
 
