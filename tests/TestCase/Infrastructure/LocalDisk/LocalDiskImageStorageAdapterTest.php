@@ -4,6 +4,8 @@ declare(strict_types=1);
 namespace App\Test\TestCase\Infrastructure\LocalDisk;
 
 use App\Infrastructure\LocalDisk\LocalDiskImageStorageAdapter;
+use App\UseCase\Port\ImageStorageFailed;
+use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
@@ -37,7 +39,9 @@ final class LocalDiskImageStorageAdapterTest extends TestCase
             }
             rmdir($this->root);
         }
-        @unlink($this->source);
+        if (is_file($this->source)) {
+            unlink($this->source);
+        }
         parent::tearDown();
     }
 
@@ -61,5 +65,43 @@ final class LocalDiskImageStorageAdapterTest extends TestCase
     public function testOpeningAMissingFileGivesNothing(): void
     {
         $this->assertNull($this->storage->open('users' . DS . '1' . DS . 'missing.webp'));
+    }
+
+    public function testDeletesAFileAndIgnoresAMissingOne(): void
+    {
+        $key = 'users' . DS . '1' . DS . 'a.webp';
+        $this->storage->store($this->source, $key);
+
+        $this->storage->delete($key);
+        $this->storage->delete($key);
+
+        $this->assertFileDoesNotExist($this->root . $key);
+    }
+
+    public function testDeletesARecordsWholeFolder(): void
+    {
+        $this->storage->store($this->source, 'users' . DS . '1' . DS . 'photo' . DS . 'a.webp');
+        $this->storage->store($this->source, 'users' . DS . '1' . DS . 'cv' . DS . 'b.pdf');
+        $this->storage->store($this->source, 'users' . DS . '2' . DS . 'photo' . DS . 'c.webp');
+
+        $this->storage->deleteFolder('users' . DS . '1' . DS);
+        $this->storage->deleteFolder('users' . DS . '9' . DS);
+
+        $this->assertDirectoryDoesNotExist($this->root . 'users' . DS . '1');
+        $this->assertFileExists($this->root . 'users' . DS . '2' . DS . 'photo' . DS . 'c.webp');
+    }
+
+    public function testRefusesKeysThatLeaveTheRoot(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        $this->storage->open('users' . DS . '..' . DS . '..' . DS . 'etc' . DS . 'passwd');
+    }
+
+    public function testAFileThatCannotBeCopiedIsAStorageFailure(): void
+    {
+        $this->expectException(ImageStorageFailed::class);
+
+        $this->storage->store($this->source . '.missing', 'users' . DS . '1' . DS . 'a.webp');
     }
 }

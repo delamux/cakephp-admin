@@ -3,9 +3,14 @@ declare(strict_types=1);
 
 namespace App\Infrastructure\LocalDisk;
 
+use App\UseCase\Port\ImageStorageFailed;
 use App\UseCase\Port\ImageStoragePort;
 use Cake\Http\StreamFactory;
+use FilesystemIterator;
+use InvalidArgumentException;
 use Psr\Http\Message\StreamInterface;
+use RecursiveDirectoryIterator;
+use RecursiveIteratorIterator;
 
 /**
  * Images on the local disk, under a private root outside webroot (`Uploads.path`, a persistent
@@ -28,11 +33,12 @@ final class LocalDiskImageStorageAdapter implements ImageStoragePort
      */
     public function store(string $sourcePath, string $key): void
     {
-        $target = $this->root . $key;
-        if (!is_dir(dirname($target))) {
-            mkdir(dirname($target), 0775, true);
+        $target = $this->path($key);
+        $dir = dirname($target);
+        // phpcs:ignore Generic.PHP.NoSilencedErrors.Discouraged -- a failure becomes ImageStorageFailed
+        if (!is_readable($sourcePath) || (!is_dir($dir) && !@mkdir($dir, 0775, true)) || !@copy($sourcePath, $target)) {
+            throw new ImageStorageFailed(sprintf('Could not store "%s".', $key));
         }
-        copy($sourcePath, $target);
     }
 
     /**
@@ -40,6 +46,10 @@ final class LocalDiskImageStorageAdapter implements ImageStoragePort
      */
     public function delete(string $key): void
     {
+        $path = $this->path($key);
+        if (is_file($path)) {
+            unlink($path);
+        }
     }
 
     /**
@@ -47,7 +57,7 @@ final class LocalDiskImageStorageAdapter implements ImageStoragePort
      */
     public function open(string $key): ?StreamInterface
     {
-        $path = $this->root . $key;
+        $path = $this->path($key);
         if (!is_file($path)) {
             return null;
         }
@@ -60,5 +70,31 @@ final class LocalDiskImageStorageAdapter implements ImageStoragePort
      */
     public function deleteFolder(string $prefix): void
     {
+        $dir = rtrim($this->path($prefix), '/\\');
+        if ($dir . DS === $this->root || !is_dir($dir)) {
+            return;
+        }
+        $items = new RecursiveIteratorIterator(
+            new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS),
+            RecursiveIteratorIterator::CHILD_FIRST,
+        );
+        foreach ($items as $item) {
+            $item->isDir() ? rmdir($item->getPathname()) : unlink($item->getPathname());
+        }
+        rmdir($dir);
+    }
+
+    /**
+     * @param string $key Key relative to the root.
+     * @return string Absolute path.
+     * @throws \InvalidArgumentException When the key could leave the root.
+     */
+    private function path(string $key): string
+    {
+        if ($key === '' || str_contains($key, '..')) {
+            throw new InvalidArgumentException(sprintf('Unsafe storage key "%s".', $key));
+        }
+
+        return $this->root . ltrim($key, '/\\');
     }
 }
