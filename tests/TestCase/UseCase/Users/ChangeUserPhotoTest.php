@@ -4,11 +4,13 @@ declare(strict_types=1);
 namespace App\Test\TestCase\UseCase\Users;
 
 use App\Account\ActivityLog;
+use App\Domain\Users\PhotoRejected;
 use App\Model\Table\UsersTable;
 use App\Test\TestCase\ImageUploadTrait;
 use App\Test\TestCase\UserFactoryTrait;
 use App\UseCase\Users\ChangeUserPhoto;
 use Cake\TestSuite\TestCase;
+use Laminas\Diactoros\UploadedFile;
 
 /**
  * Changing a photo stores the re-encoded image through ImageStoragePort and points the user to it,
@@ -59,5 +61,48 @@ class ChangeUserPhotoTest extends TestCase
         $this->assertSame([256, 256, 'image/webp'], [$info[0] ?? null, $info[1] ?? null, $info['mime'] ?? null]);
         $activity = $this->fetchTable('AccountActivities')->find()->where(['user_id' => $id])->firstOrFail();
         $this->assertSame(ActivityLog::PHOTO_CHANGED, $activity->get('event'));
+    }
+
+    public function testAUserCannotChangeSomeoneElsesPhoto(): void
+    {
+        $user = $this->createUser();
+        $other = $this->createUser();
+
+        $this->assertRejected(
+            'You cannot change the photo of this user.',
+            fn() => $this->changePhoto->execute($user->toArray(), (string)$other->id, $this->upload()),
+        );
+    }
+
+    public function testAFileIsRequired(): void
+    {
+        $user = $this->createUser();
+        $none = new UploadedFile('', 0, UPLOAD_ERR_NO_FILE);
+
+        $this->assertRejected('Choose a photo first.', fn() => $this->changePhoto->execute($user->toArray(), (string)$user->id, null));
+        $this->assertRejected('Choose a photo first.', fn() => $this->changePhoto->execute($user->toArray(), (string)$user->id, $none));
+    }
+
+    public function testOnlyRealImagesAreAccepted(): void
+    {
+        $user = $this->createUser();
+        $script = $this->fileUpload('<?php echo "hi";', 'shell.jpg', 'image/jpeg');
+
+        $this->assertRejected(
+            'The photo must be a JPEG, PNG or WebP image.',
+            fn() => $this->changePhoto->execute($user->toArray(), (string)$user->id, $script),
+        );
+        $this->assertNull($this->users->get((string)$user->id)->photo);
+    }
+
+    private function assertRejected(string $message, callable $change): void
+    {
+        try {
+            $change();
+            $this->fail('Expected PhotoRejected');
+        } catch (PhotoRejected $e) {
+            $this->assertSame($message, $e->getMessage());
+        }
+        $this->assertSame([], $this->images->files, 'Nothing stored');
     }
 }
