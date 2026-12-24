@@ -24,6 +24,7 @@ use App\Command\PermissionsPurgeCommand;
 use App\Command\PermissionsSyncCommand;
 use App\Command\TwoFactorResetCommand;
 use App\Http\SecurityMiddlewares;
+use App\Infrastructure\LocalDisk\LocalDiskImageStorageAdapter;
 use App\Middleware\AuthThrottleMiddleware;
 use App\Middleware\HostHeaderMiddleware;
 use App\Queue\QueueFailureListener;
@@ -39,6 +40,7 @@ use App\UseCase\Permissions\PermissionMatrix;
 use App\UseCase\Permissions\PurgePermissionHistory;
 use App\UseCase\Permissions\SyncPermissions;
 use App\UseCase\Permissions\UpdateRolePermissions;
+use App\UseCase\Port\ImageStoragePort;
 use App\UseCase\Queue\QueueMonitor;
 use App\UseCase\Roles\ManageRoles;
 use App\UseCase\TwoFactor\TwoFactorSettings;
@@ -200,6 +202,14 @@ class Application extends BaseApplication
         $container->add(ActionDiscovery::class, fn(): ActionDiscovery => ActionDiscovery::fromConfig());
         $container->add(PermissionAuditLog::class);
         $container->add(ActivityLog::class);
+
+        // Ports (src/UseCase/Port) -> adapters (src/Infrastructure). Read lazily: tests change Uploads.path
+        $container->add(
+            ImageStoragePort::class,
+            fn(): ImageStoragePort => new LocalDiskImageStorageAdapter(
+                (string)(Configure::read('Uploads.path') ?: ROOT . DS . 'storage' . DS . 'uploads'),
+            ),
+        );
 
         // Use cases (src/UseCase)
         $container->add(PermissionMatrix::class)

@@ -6,10 +6,12 @@ namespace App\Test\TestCase;
 use App\Application;
 use App\Command\PermissionsPurgeCommand;
 use App\Command\PermissionsSyncCommand;
+use App\Infrastructure\LocalDisk\LocalDiskImageStorageAdapter;
 use App\UseCase\Permissions\PermissionMatrix;
 use App\UseCase\Permissions\PurgePermissionHistory;
 use App\UseCase\Permissions\SyncPermissions;
 use App\UseCase\Permissions\UpdateRolePermissions;
+use App\UseCase\Port\ImageStoragePort;
 use App\UseCase\Roles\ManageRoles;
 use Cake\TestSuite\TestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -75,5 +77,14 @@ class DeliveryLayerTest extends TestCase
         ) {
             $this->assertInstanceOf($id, $container->get($id));
         }
+    }
+
+    public function testImageStorageResolvesToTheLocalDiskAdapter(): void
+    {
+        $app = new Application(CONFIG);
+        $app->bootstrap();
+        $app->pluginBootstrap();
+
+        $this->assertInstanceOf(LocalDiskImageStorageAdapter::class, $app->getContainer()->get(ImageStoragePort::class));
     }
 }
