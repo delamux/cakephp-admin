@@ -29,9 +29,21 @@ trait ImageUploadTrait
             'jpeg' => imagejpeg($image, $path),
             'png' => imagepng($image, $path),
             'gif' => imagegif($image, $path),
+            'webp' => imagewebp($image, $path),
         };
 
         return new UploadedFile($path, (int)filesize($path), UPLOAD_ERR_OK, 'Mi foto DNI.' . $type, 'image/' . $type);
+    }
+
+    /**
+     * A PNG whose header is intact (it passes the type and size checks) but whose image data is cut off.
+     */
+    private function truncatedPng(): UploadedFile
+    {
+        $whole = $this->upload('png', 300, 300);
+        $contents = substr((string)file_get_contents((string)$whole->getStream()->getMetadata('uri')), 0, 120);
+
+        return $this->fileUpload($contents, 'cut.png', 'image/png');
     }
 
     private function fileUpload(string $contents, string $clientName, string $mime): UploadedFile

@@ -8,10 +8,12 @@ use App\Domain\Users\PhotoRejected;
 use App\Model\Table\UsersTable;
 use App\Test\TestCase\ImageUploadTrait;
 use App\Test\TestCase\UserFactoryTrait;
+use App\UseCase\Port\ImageStorageFailed;
 use App\UseCase\Users\ChangeUserPhoto;
 use Cake\Event\EventInterface;
 use Cake\TestSuite\TestCase;
 use Laminas\Diactoros\UploadedFile;
+use RuntimeException;
 
 /**
  * Changing a photo stores the re-encoded image through ImageStoragePort and points the user to it,
@@ -142,6 +144,54 @@ class ChangeUserPhotoTest extends TestCase
             fn() => $this->changePhoto->execute($user->toArray(), (string)$user->id, $this->upload()),
         );
         $this->assertNull($this->users->get((string)$user->id)->photo);
+    }
+
+    public function testAcceptsAWebpPhoto(): void
+    {
+        $user = $this->createUser();
+
+        $this->changePhoto->execute($user->toArray(), (string)$user->id, $this->upload('webp'));
+
+        $this->assertCount(1, $this->images->files);
+    }
+
+    public function testRejectsAnImageThatCannotBeDecoded(): void
+    {
+        $user = $this->createUser();
+
+        $this->assertRejected(
+            'The photo must be a JPEG, PNG or WebP image.',
+            fn() => $this->changePhoto->execute($user->toArray(), (string)$user->id, $this->truncatedPng()),
+        );
+    }
+
+    public function testKeepsTheStorageFailureAsTheCause(): void
+    {
+        $user = $this->createUser();
+        $this->images->failOnStore = true;
+
+        try {
+            $this->changePhoto->execute($user->toArray(), (string)$user->id, $this->upload());
+            $this->fail('Expected PhotoRejected');
+        } catch (PhotoRejected $e) {
+            $this->assertInstanceOf(ImageStorageFailed::class, $e->getPrevious());
+        }
+    }
+
+    public function testDeletesTheNewFileWhenSavingThrows(): void
+    {
+        $user = $this->createUser();
+        $this->users->getEventManager()->on('Model.beforeSave', function (): void {
+            throw new RuntimeException('Database down');
+        });
+
+        try {
+            $this->changePhoto->execute($user->toArray(), (string)$user->id, $this->upload());
+            $this->fail('Expected the save error');
+        } catch (RuntimeException $e) {
+            $this->assertSame('Database down', $e->getMessage());
+        }
+        $this->assertSame([], $this->images->files);
     }
 
     private function storedKey(string $id): string

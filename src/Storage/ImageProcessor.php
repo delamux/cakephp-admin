@@ -63,7 +63,8 @@ final class ImageProcessor
     public static function squareWebp(string $source, int $size): string
     {
         $size = max(1, $size);
-        $image = imagecreatefromstring((string)file_get_contents($source));
+        // phpcs:ignore Generic.PHP.NoSilencedErrors.Discouraged -- GD warns and returns false: handled below
+        $image = @imagecreatefromstring((string)file_get_contents($source));
         if (!$image instanceof GdImage) {
             throw new RuntimeException('Not an image.');
         }

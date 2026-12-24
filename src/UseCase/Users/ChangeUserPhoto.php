@@ -12,6 +12,8 @@ use App\UseCase\Port\ImageStorageFailed;
 use App\UseCase\Port\ImageStoragePort;
 use ArrayAccess;
 use Psr\Http\Message\UploadedFileInterface;
+use RuntimeException;
+use Throwable;
 
 /**
  * Change a user's photo. Own photo always; another user's only with admin access and never a
@@ -60,14 +62,19 @@ final class ChangeUserPhoto
         $previous = StorageKey::fromStored($current->get('photo_dir'), $current->get('photo'));
         $key = StorageKey::newFile($this->users->getTable(), $userId, 'photo', 'webp');
         try {
-            $source = (string)$file->getStream()->getMetadata('uri');
-            $this->images->store(ImageProcessor::squareWebp($source, self::SIZE), $key->path());
-        } catch (ImageStorageFailed) {
-            throw new PhotoRejected(__('The photo could not be saved. Try again.'));
+            $this->images->store($this->squareWebp($file), $key->path());
+        } catch (ImageStorageFailed $e) {
+            throw new PhotoRejected(__('The photo could not be saved. Try again.'), 0, $e);
         } finally {
             ImageProcessor::cleanup();
         }
-        if (!$this->users->setPhoto($userId, $key->dir, $key->file)) {
+        try {
+            $saved = $this->users->setPhoto($userId, $key->dir, $key->file);
+        } catch (Throwable $e) {
+            $this->images->delete($key->path());
+            throw $e;
+        }
+        if (!$saved) {
             $this->images->delete($key->path());
             throw new PhotoRejected(__('The photo could not be saved. Try again.'));
         }
@@ -75,5 +82,19 @@ final class ChangeUserPhoto
             $this->images->delete($previous->path());
         }
         $this->activity->record($userId, ActivityLog::PHOTO_CHANGED, actorId: (string)($actor['id'] ?? ''));
+    }
+
+    /**
+     * @param \Psr\Http\Message\UploadedFileInterface $file Validated upload.
+     * @return string Path of the re-encoded image (removed by ImageProcessor::cleanup()).
+     * @throws \App\Domain\Users\PhotoRejected When GD cannot decode it (e.g. a truncated file).
+     */
+    private function squareWebp(UploadedFileInterface $file): string
+    {
+        try {
+            return ImageProcessor::squareWebp((string)$file->getStream()->getMetadata('uri'), self::SIZE);
+        } catch (RuntimeException $e) {
+            throw new PhotoRejected(__('The photo must be a JPEG, PNG or WebP image.'), 0, $e);
+        }
     }
 }
