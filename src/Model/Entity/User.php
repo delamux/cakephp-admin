@@ -9,8 +9,9 @@ use CakeDC\Users\Model\Entity\User as BaseUser;
  * CakeDC/Users user with the sensitive columns protected from mass assignment: CakeDC's entity
  * accepts every field but `id`, `is_superuser` and `role`, so a form (users CRUD, public sign-up) could
  * plant a TOTP secret, a WebAuthn key, a reset/sign-in token or fake login bookkeeping. 2FA is only
- * written by App\Model\Table\UsersTable methods; the photo only by App\UseCase\Users\ChangeUserPhoto;
- * tokens and dates by CakeDC's behaviors (`set()`/`updateAll()`, not affected) and InviteUser.
+ * written by App\Model\Table\UsersTable methods; the photo only by UsersTable::setPhoto()/clearPhoto()
+ * (photo UseCases); tokens and dates by CakeDC's behaviors (`set()`/`updateAll()`, not affected) and
+ * InviteUser.
  *
  * `password` stays assignable: sign-up, the users CRUD `add`, change password and reset password set it
  * from their forms (and validate it). The CRUD `edit` drops it from the request (App\Controller\AppController).
@@ -62,7 +63,7 @@ class User extends BaseUser
         'secret_verified' => false,
         'additional_data' => false,
         'totp_last_step' => false,
-        // Only App\UseCase\Users\ChangeUserPhoto (validated, re-encoded image)
+        // Only UsersTable::setPhoto()/clearPhoto(), called by the photo UseCases (App\UseCase\Users)
         'photo' => false,
         'photo_dir' => false,
         'invited_at' => false,

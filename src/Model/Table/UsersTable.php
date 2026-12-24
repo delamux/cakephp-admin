@@ -42,7 +42,6 @@ use CakeDC\Users\Webauthn\Base64Utility;
  * @method \Cake\Datasource\ResultSetInterface<int, \App\Model\Entity\User> saveManyOrFail(iterable<\App\Model\Entity\User> $entities, array<string, mixed> $options = [])
  * @method \Cake\Datasource\ResultSetInterface<int, \App\Model\Entity\User>|false deleteMany(iterable<\App\Model\Entity\User> $entities, array<string, mixed> $options = [])
  * @method \Cake\Datasource\ResultSetInterface<int, \App\Model\Entity\User> deleteManyOrFail(iterable<\App\Model\Entity\User> $entities, array<string, mixed> $options = [])
- * @mixin \Josegonzalez\Upload\Model\Behavior\UploadBehavior
  */
 class UsersTable extends BaseUsersTable
 {
@@ -70,9 +69,6 @@ class UsersTable extends BaseUsersTable
         parent::initialize($config);
         // CakeDC's entity (password hashing, hidden fields) with the 2FA columns not mass-assignable
         $this->setEntityClass(User::class);
-        // Photo: users/<id>/photo/<uuid>.webp in the private uploads (App\Storage\Uploads). Written
-        // only by App\UseCase\Users\ChangeUserPhoto (`photo` is not mass-assignable).
-        Uploads::attachImage($this, 'photo');
     }
 
     /**
