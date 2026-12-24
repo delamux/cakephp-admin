@@ -25,6 +25,10 @@ The system SHALL accept a photo only when its content is a JPEG, PNG or WebP ima
 - **WHEN** a user submits the photo form without a file
 - **THEN** the system shows "Choose a photo first." and changes nothing
 
+#### Scenario: Image that cannot be decoded
+- **WHEN** a user uploads a PNG whose header is valid but whose image data is truncated
+- **THEN** the system shows "The photo must be a JPEG, PNG or WebP image." and stores nothing
+
 ### Requirement: Photos are stored privately as square WebP under a generated name
 The system SHALL re-encode every accepted photo as a 256 × 256 centre-cropped WebP. It SHALL store it outside the public web root at `users/<user id>/photo/<random uuid>.webp` and never use the client's file name.
 
@@ -43,6 +47,10 @@ The system SHALL delete the previous photo file once the new photo is saved, and
 #### Scenario: Saving the user fails after the file was stored
 - **WHEN** a valid photo is stored but saving the user record fails
 - **THEN** the system shows "The photo could not be saved. Try again.", deletes the newly stored file, and keeps both the previous photo file and the user record unchanged
+
+#### Scenario: Saving the user errors after the file was stored
+- **WHEN** a valid photo is stored and saving the user record raises an error
+- **THEN** the newly stored file is deleted before the error is reported, and the user record is unchanged
 
 #### Scenario: Storage fails
 - **WHEN** storing the re-encoded photo fails
@@ -75,22 +83,26 @@ The system SHALL let users change or remove only their own photo. An administrat
 - **THEN** the system refuses and the other user's photo is unchanged
 
 ### Requirement: Photos are served only to signed-in users
-The system SHALL serve a stored photo as `image/webp` with a private, long-lived cache header, only to signed-in users. It SHALL answer 404 when the user has no photo or its file is missing.
+The system SHALL serve a stored photo as `image/webp` with a private, long-lived cache header and its length, only to signed-in users. It SHALL answer 404 when the user has no photo, its file is missing, or the id is not a user id.
 
 #### Scenario: Signed-in user views a photo
 - **WHEN** a signed-in user requests the photo of a user who has one
-- **THEN** the response is the stored file, type `image/webp`, with `Cache-Control: private`
+- **THEN** the response is the stored file, type `image/webp`, with `Cache-Control: private` and a `Content-Length` equal to the file size
 
 #### Scenario: No photo
 - **WHEN** a signed-in user requests the photo of a user without one
 - **THEN** the response is 404
+
+#### Scenario: Id that is not a user id
+- **WHEN** a signed-in user requests `/user-photo/show/not-a-uuid`
+- **THEN** the response is 404, not a server error
 
 #### Scenario: Anonymous visitor
 - **WHEN** a visitor who is not signed in requests a photo
 - **THEN** the visitor is redirected to the login page
 
 ### Requirement: Deleting a user deletes their files
-The system SHALL delete all stored files of a user, including the whole `users/<id>/` folder, once the deletion of that user is committed. However the deletion is triggered, the files SHALL go.
+The system SHALL delete all stored files of a user, including the whole `users/<id>/` folder, once the deletion of that user commits its own transaction. A deletion that is rolled back SHALL keep the files. A failure to delete the files SHALL be logged and SHALL NOT undo or fail the completed deletion.
 
 #### Scenario: User with a photo deleted
 - **WHEN** a user who has a photo is deleted
@@ -99,3 +111,7 @@ The system SHALL delete all stored files of a user, including the whole `users/<
 #### Scenario: User deletion rolled back
 - **WHEN** a user deletion runs inside a transaction that is rolled back
 - **THEN** the user's photo file still exists
+
+#### Scenario: Files cannot be deleted
+- **WHEN** a user is deleted and the storage refuses to delete their folder
+- **THEN** the user stays deleted and an error naming the user id is logged
