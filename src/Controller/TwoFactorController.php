@@ -213,7 +213,6 @@ class TwoFactorController extends AppController
         $this->request->getSession()
             ->write(AuthenticationService::WEBAUTHN_2FA_SESSION_KEY, $users->get($this->userId()));
 
-        /** @var \CakeDC\Users\Model\Table\UsersTable $users */
         return new RegisterAdapter($this->request, $users);
     }
 

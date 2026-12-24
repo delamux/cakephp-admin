@@ -9,7 +9,6 @@ use Cake\ORM\Table;
 use Cake\Utility\Text;
 use FilesystemIterator;
 use Josegonzalez\Upload\Database\Type\FileType;
-use Josegonzalez\Upload\Model\Behavior\UploadBehavior;
 use Psr\Http\Message\UploadedFileInterface;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
@@ -52,7 +51,7 @@ final class Uploads
         // The plugin's column type keeps the UploadedFile on the entity until its behavior stores it
         TypeFactory::map('upload.file', FileType::class);
         $table->getSchema()->setColumnType($field, 'upload.file');
-        $table->addBehavior('Upload', ['className' => UploadBehavior::class] + self::imageField($field, $size));
+        $table->addBehavior('Josegonzalez/Upload.Upload', self::imageField($field, $size));
     }
 
     /**

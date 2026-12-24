@@ -37,6 +37,18 @@ use Cake\View\View;
  * @property \CakeDC\Users\View\Helper\UserHelper $User
  * @property \CakeDC\Users\View\Helper\AuthLinkHelper $AuthLink
  * @property \App\View\Helper\UserPhotoHelper $UserPhoto
+ * @property \BasecoatTheme\View\Helper\CalendarHelper $Calendar
+ * @property \BasecoatTheme\View\Helper\ChoiceCardsHelper $ChoiceCards
+ * @property \BasecoatTheme\View\Helper\CommandMenuHelper $CommandMenu
+ * @property \BasecoatTheme\View\Helper\ConversationHelper $Conversation
+ * @property \BasecoatTheme\View\Helper\DateRangeFieldHelper $DateRangeField
+ * @property \BasecoatTheme\View\Helper\FlowHelper $Flow
+ * @property \BasecoatTheme\View\Helper\MemberListHelper $MemberList
+ * @property \BasecoatTheme\View\Helper\MetricCardHelper $MetricCard
+ * @property \BasecoatTheme\View\Helper\NotificationListHelper $NotificationList
+ * @property \BasecoatTheme\View\Helper\PageHeaderHelper $PageHeader
+ * @property \BasecoatTheme\View\Helper\TableToolbarHelper $TableToolbar
+ * @property \BasecoatTheme\View\Helper\WorkspaceSwitcherHelper $WorkspaceSwitcher
  */
 class AppView extends View
 {
