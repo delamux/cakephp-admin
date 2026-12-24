@@ -15,6 +15,7 @@ use Cake\Event\EventInterface;
 use Cake\I18n\DateTime;
 use Cake\ORM\Locator\LocatorInterface;
 use Cake\ORM\Query\SelectQuery;
+use Cake\Validation\Validation;
 use CakeDC\Users\Model\Table\UsersTable as BaseUsersTable;
 use CakeDC\Users\Webauthn\Base64Utility;
 
@@ -231,6 +232,9 @@ class UsersTable extends BaseUsersTable
         if ((string)($actor['id'] ?? '') === $userId) {
             return true;
         }
+        if (!Validation::uuid($userId)) {
+            return false;
+        }
         $target = $this->find()
             ->select(['id', 'role', 'is_superuser'])
             ->where([$this->aliasField('id') => $userId])
@@ -243,10 +247,14 @@ class UsersTable extends BaseUsersTable
      * Where the user's photo is stored.
      *
      * @param string $userId User.
-     * @return \App\Domain\Storage\StorageKey|null Null without a photo (or without such a user).
+     * @return \App\Domain\Storage\StorageKey|null Null without a photo, or when the id is not a user's
+     *   (not even a UUID: Postgres would refuse the query).
      */
     public function photoKeyOf(string $userId): ?StorageKey
     {
+        if (!Validation::uuid($userId)) {
+            return null;
+        }
         $user = $this->find('photo', userId: $userId)->first();
 
         return $user === null ? null : StorageKey::fromStored($user->get('photo_dir'), $user->get('photo'));

@@ -181,6 +181,7 @@ class UserPhotoTest extends TestCase
         $this->assertSame((string)$admin->id, $activity->get('actor_id'), 'Who changed it');
 
         $this->post('/user-photo/update/' . $super->id, ['photo' => $this->upload()]);
+        $this->assertFlashMessage('You cannot change the photo of this user.');
         $this->assertNull($this->fresh($super)->get('photo'), 'An admin never touches a superadmin');
 
         $this->signIn($this->createUser());
@@ -210,6 +211,33 @@ class UserPhotoTest extends TestCase
         $this->_session = [];
         $this->get('/user-photo/show/' . $user->id);
         $this->assertRedirectContains('/login');
+    }
+
+    public function testSubmittingWithoutAFileAsksForOne(): void
+    {
+        $this->signIn($this->createUser());
+
+        $this->post('/user-photo/update', []);
+
+        $this->assertFlashMessage('Choose a photo first.');
+    }
+
+    public function testAnIdThatIsNotAUserIdIsNotFound(): void
+    {
+        $this->signIn($this->createUser());
+
+        $this->get('/user-photo/show/not-a-uuid');
+
+        $this->assertResponseCode(404);
+    }
+
+    public function testChangingThePhotoOfAnIdThatIsNotAUserIdIsRefused(): void
+    {
+        $this->signIn($this->createUser(['role' => 'admin']));
+
+        $this->post('/user-photo/update/not-a-uuid', ['photo' => $this->upload()]);
+
+        $this->assertFlashMessage('You cannot change the photo of this user.');
     }
 
     public function testDeletingTheUserDeletesItsFiles(): void
