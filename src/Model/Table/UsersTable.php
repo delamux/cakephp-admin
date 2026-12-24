@@ -235,6 +235,18 @@ class UsersTable extends BaseUsersTable
     }
 
     /**
+     * The photo columns of one user (photo UseCases, App\UseCase\Users).
+     *
+     * @param \Cake\ORM\Query\SelectQuery<\App\Model\Entity\User> $query Query.
+     * @param string $userId User.
+     * @return \Cake\ORM\Query\SelectQuery<\App\Model\Entity\User>
+     */
+    public function findPhoto(SelectQuery $query, string $userId): SelectQuery
+    {
+        return $query->select(['id', 'photo', 'photo_dir'])->where([$this->aliasField('id') => $userId]);
+    }
+
+    /**
      * Owner of a passkey for passwordless login: the user whose id is the `userHandle` returned by
      * the browser, if they have a flagged passkey with that credential id (stored base64url without
      * padding, like CakeDC's repository).
