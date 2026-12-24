@@ -5,7 +5,6 @@ namespace App\Test\TestCase\Controller;
 
 use App\Account\ActivityLog;
 use App\Model\Table\UsersTable;
-use App\Storage\Uploads;
 use App\Test\TestCase\ImageUploadTrait;
 use App\Test\TestCase\PermissionsTestTrait;
 use App\Test\TestCase\UserFactoryTrait;
@@ -20,7 +19,7 @@ use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 
 /**
- * User photo (josegonzalez/cakephp-upload): stored privately as `users/<id>/photo/<uuid>.webp`,
+ * User photo: stored privately (ImageStoragePort) as `users/<id>/photo/<uuid>.webp`,
  * re-encoded by GD to a 256×256 WebP (no EXIF, no smuggled payloads), validated by its real content.
  * Own photo from the profile; admins change other users' (never a superadmin's, unless superadmin).
  * Served only to signed-in users.
@@ -241,14 +240,5 @@ class UserPhotoTest extends TestCase
         });
 
         $this->assertFileExists($file);
-    }
-
-    public function testTheNamingConventionIsGenericForAnyTableAndField(): void
-    {
-        $config = Uploads::imageField('logo');
-
-        $this->assertSame('{table}{DS}{primaryKey}{DS}{field}{DS}', $config['logo']['path']);
-        $this->assertFalse($config['logo']['keepFilesOnDelete']);
-        $this->assertSame(Uploads::root(), $config['logo']['filesystem']['root']);
     }
 }

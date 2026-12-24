@@ -2,9 +2,10 @@
 
 [English](../en/uploads.md) · **Español**
 
-[josegonzalez/cakephp-upload](https://github.com/FriendsOfCake/cakephp-upload) (FriendsOfCake) con
-[Flysystem](https://flysystem.thephpleague.com/) 3, envuelto en `App\Storage\Uploads` para que todas las entidades
-sigan la misma convención. Primer uso: la **foto de usuario**.
+Los archivos pasan por un puerto, `App\UseCase\Port\ImageStoragePort`, implementado hoy por
+`App\Infrastructure\LocalDisk\LocalDiskImageStorageAdapter` (enlazado en `Application::services()`). Las claves
+siguen una misma convención para todas las entidades, construida por `App\Domain\Storage\StorageKey`. Primer uso:
+la **foto de usuario**.
 
 ## Convención de nombres
 
@@ -14,7 +15,7 @@ sigan la misma convención. Primer uso: la **foto de usuario**.
 
 | Parte | Por qué |
 | --- | --- |
-| `<tabla>/<id>/` primero | Al borrar el registro se borra su carpeta entera (`Uploads::deleteRecord()`): nada huérfano, cumple el RGPD |
+| `<tabla>/<id>/` primero | Al borrar el registro se borra su carpeta entera (`ImageStoragePort::deleteFolder()`, tras confirmarse el borrado): nada huérfano, cumple el RGPD |
 | `<campo>/` | Una entidad puede tener varios archivos (foto, contrato…) sin mezclarse |
 | `<uuid>` nuevo en cada subida | Nunca se sobrescribe; la URL cambia y la caché del navegador se invalida sola |
 | Nunca el nombre del cliente | Puede llevar datos personales («DNI_Juan_Perez.jpg»), caracteres raros o `../`; su extensión la decide quien sube |
@@ -31,7 +32,8 @@ Quién subió el archivo no va en la ruta (el dueño del registro no siempre es 
   (`compose.prod.yaml`, `compose.coolify.yaml`); Coolify lo conserva entre deploys.
   - **Copias:** el volumen hay que copiarlo **junto con la base de datos** ([Operación](operations.md#copias-de-seguridad)).
   - **Réplicas:** mientras los archivos vivan en un volumen local, **una sola réplica de `app`**. Para escalar, el
-    siguiente paso es un adaptador S3 de Flysystem (`league/flysystem-aws-s3-v3`) en `Uploads::imageField()`.
+    siguiente paso es un adaptador S3 en `src/Infrastructure/S3/` que implemente `ImageStoragePort`, enlazado en
+    lugar del local.
 - En dev, `storage/uploads/` está en el repositorio montado (ignorado por git y fuera de la imagen Docker).
 
 ## Foto de usuario
@@ -48,20 +50,24 @@ Quién subió el archivo no va en la ruta (el dueño del registro no siempre es 
 | Dónde se ve | Perfil, ficha, listado de usuarios, dashboard y menú lateral (`$this->UserPhoto->url($user)`); sin foto, las iniciales |
 
 La columna `avatar` de CakeDC queda para el login social; la foto subida es `photo` + `photo_dir`, que **no se pueden
-asignar desde formularios**: solo las escribe `App\UseCase\Users\ChangeUserPhoto`.
+asignar desde formularios**: solo las escriben `UsersTable::setPhoto()`/`clearPhoto()`, llamados por los casos de
+uso de la foto (`ChangeUserPhoto`, `RemoveUserPhoto`). Si el guardado falla, se borra el archivo nuevo y se conserva
+el anterior.
 
 ## Añadir un archivo a otra entidad
 
 Imagen (p. ej. el logo de un cliente):
 
 1. Migración con dos columnas de texto: `logo` (nombre) y `logo_dir` (carpeta).
-2. En la Table: `Uploads::attachImage($this, 'logo')` en `initialize()` y, en `afterDelete()`,
-   `Uploads::deleteRecord($this->getTable(), (string)$entity->get('id'))`.
+2. En la Table: un finder de las dos columnas y métodos `setLogo()`/`clearLogo()` (como `UsersTable::setPhoto()`);
+   la Table nunca toca archivos.
 3. En la entidad, `logo` y `logo_dir` fuera de `$_accessible`.
-4. Un caso de uso que valide con `ImageProcessor::validate()`, guarde con
-   `patchEntity($entity, ['logo' => $file], ['accessibleFields' => ['logo' => true]])`, llame a
-   `ImageProcessor::cleanup()` y borre el archivo anterior con `Uploads::delete()`. `ChangeUserPhoto` es el ejemplo.
-5. Un controlador que lo sirva tras comprobar permisos (como `UserPhotoController::show()`).
+4. Un caso de uso que valide con `ImageProcessor::validate()`, guarde el archivo reconvertido con
+   `ImageStoragePort::store()` bajo `StorageKey::newFile('customers', $id, 'logo', 'webp')` y después guarde las
+   columnas; si el guardado falla borra el archivo nuevo, si no, el anterior. `ChangeUserPhoto` es el ejemplo.
+5. Al borrar el registro: un listener de `Model.afterDeleteCommit` que llame a `ImageStoragePort::deleteFolder()`
+   (como `App\Account\UserFilesListener`).
+6. Un controlador que lo sirva tras comprobar permisos, mediante un caso de uso (como `OpenUserPhoto`).
 
-Otros archivos (PDF, documentos): misma convención y mismos pasos con una configuración propia en `Uploads`
+Otros archivos (PDF, documentos): misma convención y mismos pasos
 (sin la reconversión de imagen; valida el tipo real con `finfo` y guarda la extensión de ese tipo, nunca la del cliente).
