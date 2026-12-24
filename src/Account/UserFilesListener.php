@@ -8,14 +8,20 @@ use App\Model\Table\UsersTable;
 use Cake\Datasource\EntityInterface;
 use Cake\Event\EventInterface;
 use Cake\Event\EventListenerInterface;
+use Cake\Log\Log;
 use Closure;
+use Throwable;
 
 /**
  * Deleting a user deletes all its files (`users/<id>/`), once the deletion is committed: a rolled
  * back deletion keeps them. Users are deleted by CakeDC's controller, so this listens to the table
  * event instead of wrapping the deletion in a UseCase.
+ *
+ * `Model.afterDeleteCommit` fires only when the deletion commits its own transaction: a user deleted
+ * inside a caller's transaction (or with `atomic => false`) keeps its files. The user is already gone
+ * when this runs, so a storage failure is logged, not thrown: the files stay as an orphan folder.
  */
-class UserFilesListener implements EventListenerInterface
+final class UserFilesListener implements EventListenerInterface
 {
     /**
      * @param \Closure(): \App\UseCase\Port\ImageStoragePort $images Image storage, resolved when needed
@@ -44,8 +50,12 @@ class UserFilesListener implements EventListenerInterface
         if (!$table instanceof UsersTable) {
             return;
         }
-        /** @var \App\UseCase\Port\ImageStoragePort $images */
-        $images = ($this->images)();
-        $images->deleteFolder(StorageKey::folderOf($table->getTable(), (string)$entity->get('id')));
+        $folder = StorageKey::folderOf($table->getTable(), (string)$entity->get('id'));
+        try {
+            ($this->images)()->deleteFolder($folder);
+        } catch (Throwable $e) {
+            $id = (string)$entity->get('id');
+            Log::error(sprintf('Could not delete the files of user %s (%s): %s', $id, $folder, $e->getMessage()));
+        }
     }
 }

@@ -1,15 +1,16 @@
 <?php
 declare(strict_types=1);
 
-namespace App\Test\TestCase\UseCase\Users;
+namespace App\Test\TestCase\Fake;
 
 use App\UseCase\Port\ImageStorageFailed;
 use App\UseCase\Port\ImageStoragePort;
 use Cake\Http\StreamFactory;
 use Psr\Http\Message\StreamInterface;
+use RuntimeException;
 
 /**
- * ImageStoragePort fake: keeps the images in memory, and can refuse to store.
+ * ImageStoragePort fake: keeps the images in memory, and can refuse to store or to delete folders.
  */
 final class InMemoryImageStorage implements ImageStoragePort
 {
@@ -19,6 +20,8 @@ final class InMemoryImageStorage implements ImageStoragePort
     public array $files = [];
 
     public bool $failOnStore = false;
+
+    public bool $failOnDeleteFolder = false;
 
     public function store(string $sourcePath, string $key): void
     {
@@ -40,6 +43,9 @@ final class InMemoryImageStorage implements ImageStoragePort
 
     public function deleteFolder(string $prefix): void
     {
+        if ($this->failOnDeleteFolder) {
+            throw new RuntimeException('Disk refused by the test.');
+        }
         foreach (array_keys($this->files) as $key) {
             if (str_starts_with($key, $prefix)) {
                 unset($this->files[$key]);

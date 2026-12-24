@@ -6,6 +6,7 @@ namespace App\Test\TestCase\UseCase\Users;
 use App\Account\ActivityLog;
 use App\Domain\Users\PhotoRejected;
 use App\Model\Table\UsersTable;
+use App\Test\TestCase\Fake\InMemoryImageStorage;
 use App\Test\TestCase\ImageUploadTrait;
 use App\Test\TestCase\UserFactoryTrait;
 use App\UseCase\Port\ImageStorageFailed;
