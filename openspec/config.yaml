@@ -1,0 +1,89 @@
+schema: spec-driven
+
+context: |
+  Tech stack: CakePHP 5.4, PHP >= 8.5, PostgreSQL 18, Docker Compose for development
+  Frontend: cakephp-basecoat-theme (Tailwind v4 + basecoat-css), htmx 2, Chart.js
+  Plugins: cakedc/users (auth, TOTP 2FA, WebAuthn passkeys), database-backed RBAC, dereuromark/cakephp-queue,
+    friendsofcake/search, friendsofcake/cakepdf, josegonzalez/cakephp-upload, cakephp/migrations
+  Architecture: CakePHP MVC with a thin Domain layer and an optional UseCase layer
+  Layers: Domain (no ORM, HTTP or views; may use value types like `Cake\I18n\DateTime` and read
+    entities it is given) -> Table (queries, validation, rules, persistence) / Entity (state and
+    behaviour of one record) -> UseCase (the exception; criteria below) -> Controller (HTTP only) -> Template
+  Layer rules:
+  - Queries live only in Table finders and Table methods. Controllers never build queries; they may
+    declare `contain` and a `limit:` on `find('list')`.
+  - A UseCase exists only when (a) orchestration (several steps, several Tables, or side effects) is
+    reused by more than one entry point, or (b) it coordinates several Tables with side effects
+    (including a cross-Table transaction). Any save followed by an email, queued job, event or file is a
+    UseCase even on one Table. A single-Table operation without side effects stays a Table method, even
+    when reused. Source of truth: .claude/skills/guidelines/cakephp-mvc/SKILL.md "When a UseCase is justified".
+  - Never create `*Service` classes.
+  - External I/O (vendor SDKs, third-party APIs) goes behind a port: an interface in src/UseCase/Port and
+    an adapter in src/Infrastructure/<Vendor>, bound in Application::services(). UseCase and Domain never
+    import an SDK or App\Infrastructure. Tables, Mailers and queued jobs get no port.
+  - Controllers stay thin: read the request, call a Table or UseCase, set view vars, redirect or render.
+  - DRY: knowledge lives in one place. Templates never copy view code: repeated markup is an Element,
+    repeated formatting a Helper method, a self-loading fragment a Cell, form wrappers FormHelper templates.
+  - ArchitectureTest enforces the layers. Never weaken it; legacy exceptions go in `ALLOWED` with a reason.
+  Testing: PHPUnit with CakePHP TestSuite (fixtures, IntegrationTestTrait, ConsoleIntegrationTestTrait)
+  Artifact language: English
+  Commands:
+  Prefix (PHP runs only in the app container; keep in sync with CLAUDE.md and .claude/hooks/kit.env): docker compose exec -T app
+  - Gate: composer check
+  - Tests: vendor/bin/phpunit
+  - Code style: vendor/bin/phpcs
+  - Static analysis: vendor/bin/phpstan analyse
+  - Code style fix: vendor/bin/phpcbf
+  - Console: bin/cake
+
+  Project guidelines (source of truth): All artifact creation and implementation
+  MUST read and follow the guidelines in .claude/skills/guidelines/:
+  - guidelines/cakephp-mvc — layers, where each piece goes, finders, controllers, UseCases, Domain
+  - guidelines/cakephp-conventions — naming, migrations, tables and entities, forms and mailers, routing, PHPStan, deprecated APIs
+  - guidelines/design-principles — naming, functions, classes, error handling
+  - guidelines/testing-standards — test types per layer, naming, structure, mocks policy
+  - guidelines/xp-tdd-practices — TDD cycle, TPP, inside-out
+  - guidelines/template-patterns — templates, elements, cells and helpers
+  - guidelines/git-strategy — feature branching, conventional commits, TDD commit discipline
+
+rules:
+  proposal:
+    - Always include a Non-goals section
+    - List the affected layers (Domain, Table, Entity, UseCase, Controller, Template, Command) and the affected Tables
+  specs:
+    - Write requirements with SHALL or MUST and scenarios in WHEN/THEN format
+    - Write correct deltas — ADDED for a new requirement, MODIFIED with the complete updated requirement, REMOVED with the reason
+    - Include edge cases and error scenarios
+    - Extend existing specs instead of duplicating them
+  design:
+    - Read .claude/skills/guidelines/cakephp-mvc/ before designing
+    - Assign every piece to its layer (Domain, Table, Entity, UseCase, Controller, Template)
+    - Justify every UseCase with criterion (a) reused orchestration (several steps, several Tables, or side effects) or (b) several Tables with side effects (including a cross-Table transaction); a save followed by an email, queued job, event or file is a UseCase even on one Table. Otherwise the logic stays in the Table. Criteria in .claude/skills/guidelines/cakephp-mvc/SKILL.md
+    - Never design a *Service class
+    - Migrations must be reversible and declare indexes and foreign keys
+    - Mark any new composer dependency for approval
+  tasks:
+    - Read .claude/skills/guidelines/xp-tdd-practices/ references before creating tasks
+    - Read .claude/skills/guidelines/testing-standards/ references for test types per layer
+    - Tasks with behavior use TDD format — RED write failing test for X → GREEN implement X → COMMIT (conventional commit) → REFACTOR
+    - Tasks without behavior (config, migrations, wiring) are plain tasks without TDD format
+    - Order tasks inside-out — Domain, then Table, then UseCase, then Controller, then Template
+    - Keep tasks small enough for one TDD cycle
+    - Test type per layer — Domain pure unit tests, Entity unit tests, Table integration tests with fixtures, UseCase integration tests with real Tables (stub only external ports), Controller HTTP integration tests with IntegrationTestTrait, Command tests with ConsoleIntegrationTestTrait
+    - Templates have no direct test; they are covered by controller response assertions and by /task-qa
+    - Always include a final validation group — run /task-validate, /task-code-review, /task-architecture-review, /task-testing-review, and /task-template-review only when templates changed
+    - Always include a final task — commit all changes with a conventional commit message
+
+operations:
+  apply:
+    guidance:
+      - Read the relevant guidelines in .claude/skills/guidelines/ before starting each task
+      - Follow the TDD cycle and commit on every green
+      - Run the tests of the touched layer before marking a task complete
+      - Never create *Service classes
+  archive:
+    guidance:
+      - Before archiving, run /task-validate and fix what fails without weakening tests
+      - Do not archive while /task-validate (phpcs, PHPStan, tests) is red
+      - After archiving, commit on the feature branch
+      - Push, open a PR or merge only when CLAUDE.md `## Git` has pr_flow on

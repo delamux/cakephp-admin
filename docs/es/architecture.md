@@ -67,7 +67,7 @@ docs/                   # esta documentación
    *Access control › Permissions* (o en `App.permissions.defaults` de `config/users.php` para instalaciones nuevas).
    Si solo debe tocarlo el superadmin, añádelo a `PermissionsSynchronizer::SUPERADMIN_ONLY`.
 7. **Menú:** una entrada en `SidebarMenu::items()` según el rol.
-8. **Archivos** (fotos, documentos): `Uploads::attachImage()` y la convención `<tabla>/<id>/<campo>/<uuid>.<ext>`
+8. **Archivos** (fotos, documentos): `ImageStoragePort` (adaptador en `src/Infrastructure`) y la convención `<tabla>/<id>/<campo>/<uuid>.<ext>`
    ([Subida de archivos](uploads.md#añadir-un-archivo-a-otra-entidad)).
 9. **Trabajo pesado o lento** (importaciones, informes grandes, llamadas externas): una tarea de la cola
    ([Cola](queue.md#crear-una-tarea-propia)).

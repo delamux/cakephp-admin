@@ -3,9 +3,10 @@ declare(strict_types=1);
 
 namespace App\Model\Table;
 
+use App\Domain\Storage\StorageKey;
 use App\Model\Entity\User;
 use App\Service\UserRoleManager;
-use App\Storage\Uploads;
+use ArrayAccess;
 use ArrayObject;
 use Cake\Collection\CollectionInterface;
 use Cake\Core\Configure;
@@ -14,6 +15,7 @@ use Cake\Event\EventInterface;
 use Cake\I18n\DateTime;
 use Cake\ORM\Locator\LocatorInterface;
 use Cake\ORM\Query\SelectQuery;
+use Cake\Validation\Validation;
 use CakeDC\Users\Model\Table\UsersTable as BaseUsersTable;
 use CakeDC\Users\Webauthn\Base64Utility;
 
@@ -41,7 +43,6 @@ use CakeDC\Users\Webauthn\Base64Utility;
  * @method \Cake\Datasource\ResultSetInterface<int, \App\Model\Entity\User> saveManyOrFail(iterable<\App\Model\Entity\User> $entities, array<string, mixed> $options = [])
  * @method \Cake\Datasource\ResultSetInterface<int, \App\Model\Entity\User>|false deleteMany(iterable<\App\Model\Entity\User> $entities, array<string, mixed> $options = [])
  * @method \Cake\Datasource\ResultSetInterface<int, \App\Model\Entity\User> deleteManyOrFail(iterable<\App\Model\Entity\User> $entities, array<string, mixed> $options = [])
- * @mixin \Josegonzalez\Upload\Model\Behavior\UploadBehavior
  */
 class UsersTable extends BaseUsersTable
 {
@@ -69,22 +70,6 @@ class UsersTable extends BaseUsersTable
         parent::initialize($config);
         // CakeDC's entity (password hashing, hidden fields) with the 2FA columns not mass-assignable
         $this->setEntityClass(User::class);
-        // Photo: users/<id>/photo/<uuid>.webp in the private uploads (App\Storage\Uploads). Written
-        // only by App\UseCase\Users\ChangeUserPhoto (`photo` is not mass-assignable).
-        Uploads::attachImage($this, 'photo');
-    }
-
-    /**
-     * Deleting a user deletes all its files (`users/<id>/`).
-     *
-     * @param \Cake\Event\EventInterface<\Cake\ORM\Table> $event Event.
-     * @param \App\Model\Entity\User $entity User.
-     * @param \ArrayObject<string, mixed> $options Options.
-     * @return void
-     */
-    public function afterDelete(EventInterface $event, EntityInterface $entity, ArrayObject $options): void
-    {
-        Uploads::deleteRecord($this->getTable(), (string)$entity->get('id'));
     }
 
     /**
@@ -232,6 +217,84 @@ class UsersTable extends BaseUsersTable
         $data = $this->additionalData($id);
 
         return !empty($data['webauthn_credentials']) && empty($data['webauthn_passkey']);
+    }
+
+    /**
+     * Own photo always; another user's only for an admin who may manage that account (never a
+     * superadmin's unless the actor is one; App\Service\UserRoleManager::canManage()).
+     *
+     * @param \ArrayAccess<string, mixed>|array<string, mixed> $actor Signed-in user.
+     * @param string $userId Target user.
+     * @return bool
+     */
+    public function canChangePhotoOf(ArrayAccess|array $actor, string $userId): bool
+    {
+        if ((string)($actor['id'] ?? '') === $userId) {
+            return true;
+        }
+        if (!Validation::uuid($userId)) {
+            return false;
+        }
+        $target = $this->find()
+            ->select(['id', 'role', 'is_superuser'])
+            ->where([$this->aliasField('id') => $userId])
+            ->first();
+
+        return $target !== null && UserRoleManager::fromConfig()->canManage($actor, $target);
+    }
+
+    /**
+     * Where the user's photo is stored.
+     *
+     * @param string $userId User.
+     * @return \App\Domain\Storage\StorageKey|null Null without a photo, or when the id is not a user's
+     *   (not even a UUID: Postgres would refuse the query).
+     */
+    public function photoKeyOf(string $userId): ?StorageKey
+    {
+        if (!Validation::uuid($userId)) {
+            return null;
+        }
+        $user = $this->find('photo', userId: $userId)->first();
+
+        return $user === null ? null : StorageKey::fromStored($user->get('photo_dir'), $user->get('photo'));
+    }
+
+    /**
+     * Points the user's photo to a stored file (`photo` and `photo_dir` are not mass-assignable).
+     *
+     * @param string $userId User.
+     * @param string $dir Folder of the file, relative to the storage root.
+     * @param string $file File name.
+     * @return bool Whether it was saved.
+     */
+    public function setPhoto(string $userId, string $dir, string $file): bool
+    {
+        $user = $this->find('photo', userId: $userId)->firstOrFail();
+        $user->patch(['photo_dir' => $dir, 'photo' => $file], ['guard' => false]);
+
+        return $this->save($user, ['checkRules' => false]) !== false;
+    }
+
+    /**
+     * @param string $userId User.
+     * @return void
+     */
+    public function clearPhoto(string $userId): void
+    {
+        $this->updateQuery()->set(['photo' => null, 'photo_dir' => null])->where(['id' => $userId])->execute();
+    }
+
+    /**
+     * The photo columns of one user (photo UseCases, App\UseCase\Users).
+     *
+     * @param \Cake\ORM\Query\SelectQuery<\App\Model\Entity\User> $query Query.
+     * @param string $userId User.
+     * @return \Cake\ORM\Query\SelectQuery<\App\Model\Entity\User>
+     */
+    public function findPhoto(SelectQuery $query, string $userId): SelectQuery
+    {
+        return $query->select(['id', 'photo', 'photo_dir'])->where([$this->aliasField('id') => $userId]);
     }
 
     /**

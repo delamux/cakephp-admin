@@ -281,7 +281,8 @@ return [
     ],
 
     /*
-     * Uploaded files (App\Storage\Uploads): private, outside webroot, `<table>/<id>/<field>/<uuid>.<ext>`.
+     * Uploaded files (App\UseCase\Port\ImageStoragePort -> LocalDiskImageStorageAdapter): private, outside
+     * webroot, `<table>/<id>/<field>/<uuid>.<ext>` (App\Domain\Storage\StorageKey).
      * Production: a persistent volume mounted here (compose.prod.yaml / compose.coolify.yaml `uploads`).
      */
     'Uploads' => [

@@ -18,14 +18,17 @@ namespace App;
 
 use App\Account\AccountActivityListener;
 use App\Account\ActivityLog;
+use App\Account\UserFilesListener;
 use App\Command\ActivityPurgeCommand;
 use App\Command\MaintenanceCommand;
 use App\Command\PermissionsPurgeCommand;
 use App\Command\PermissionsSyncCommand;
 use App\Command\TwoFactorResetCommand;
 use App\Http\SecurityMiddlewares;
+use App\Infrastructure\LocalDisk\LocalDiskImageStorageAdapter;
 use App\Middleware\AuthThrottleMiddleware;
 use App\Middleware\HostHeaderMiddleware;
+use App\Model\Table\UsersTable;
 use App\Queue\QueueFailureListener;
 use App\Rbac\ActionDiscovery;
 use App\Rbac\PermissionAuditLog;
@@ -39,12 +42,15 @@ use App\UseCase\Permissions\PermissionMatrix;
 use App\UseCase\Permissions\PurgePermissionHistory;
 use App\UseCase\Permissions\SyncPermissions;
 use App\UseCase\Permissions\UpdateRolePermissions;
+use App\UseCase\Port\ImageStoragePort;
 use App\UseCase\Queue\QueueMonitor;
 use App\UseCase\Roles\ManageRoles;
 use App\UseCase\TwoFactor\TwoFactorSettings;
 use App\UseCase\Users\ChangeUserPhoto;
 use App\UseCase\Users\ChangeUserRole;
 use App\UseCase\Users\InviteUser;
+use App\UseCase\Users\OpenUserPhoto;
+use App\UseCase\Users\RemoveUserPhoto;
 use App\Webauthn\PasskeyLoginAdapter;
 use Cake\Core\Configure;
 use Cake\Core\ContainerInterface;
@@ -56,7 +62,9 @@ use Cake\Http\BaseApplication;
 use Cake\Http\Middleware\BodyParserMiddleware;
 use Cake\Http\MiddlewareQueue;
 use Cake\I18n\Middleware\LocaleSelectorMiddleware;
+use Cake\ORM\Locator\TableContainer;
 use Cake\ORM\Locator\TableLocator;
+use Cake\ORM\TableRegistry;
 use Cake\Routing\Middleware\AssetMiddleware;
 use Cake\Routing\Middleware\RoutingMiddleware;
 use CakeDC\Users\Plugin;
@@ -99,6 +107,9 @@ class Application extends BaseApplication
             $events->on(new AccountActivityListener());
             // Failed queue jobs to the error log (App\Queue\QueueFailureListener)
             $events->on(new QueueFailureListener());
+            // Deleting a user deletes its files once committed (App\Account\UserFilesListener)
+            $images = fn(): ImageStoragePort => $this->getContainer()->get(ImageStoragePort::class);
+            $events->on(new UserFilesListener($images));
             self::$activityListenerOn[$events] = true;
         }
         $this->addPlugin(Plugin::class);
@@ -201,6 +212,27 @@ class Application extends BaseApplication
         $container->add(PermissionAuditLog::class);
         $container->add(ActivityLog::class);
 
+        // Tables by class (TableContainer). UsersTable is the CakeDC alias, so UseCases share the instance
+        // the plugin uses (same behaviors and listeners) instead of a second one keyed by class name.
+        $container->add(
+            UsersTable::class,
+            function (): UsersTable {
+                /** @var \App\Model\Table\UsersTable $users Registered in bootstrap() (UsersTable::register()) */
+                $users = TableRegistry::getTableLocator()->get(UsersTable::ALIAS);
+
+                return $users;
+            },
+        );
+        $container->delegate(new TableContainer());
+
+        // Ports (src/UseCase/Port) -> adapters (src/Infrastructure). Read lazily: tests change Uploads.path
+        $container->add(
+            ImageStoragePort::class,
+            fn(): ImageStoragePort => new LocalDiskImageStorageAdapter(
+                (string)(Configure::read('Uploads.path') ?: ROOT . DS . 'storage' . DS . 'uploads'),
+            ),
+        );
+
         // Use cases (src/UseCase)
         $container->add(PermissionMatrix::class)
             ->addArguments([PermissionsSynchronizer::class, UserRoleManager::class]);
@@ -211,7 +243,11 @@ class Application extends BaseApplication
         $container->add(PurgePermissionHistory::class)->addArgument(PermissionAuditLog::class);
         $container->add(ManageRoles::class)->addArgument(PermissionAuditLog::class);
         $container->add(ChangeUserRole::class)->addArgument(UserRoleManager::class);
-        $container->add(ChangeUserPhoto::class);
+        $container->add(ChangeUserPhoto::class)
+            ->addArguments([UsersTable::class, ImageStoragePort::class, ActivityLog::class]);
+        $container->add(RemoveUserPhoto::class)
+            ->addArguments([UsersTable::class, ImageStoragePort::class, ActivityLog::class]);
+        $container->add(OpenUserPhoto::class)->addArguments([UsersTable::class, ImageStoragePort::class]);
         $container->add(InviteUser::class);
         $container->add(ActiveSessions::class);
         $container->add(ConfirmPassword::class);
