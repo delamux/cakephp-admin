@@ -235,6 +235,31 @@ class UsersTable extends BaseUsersTable
     }
 
     /**
+     * Points the user's photo to a stored file (`photo` and `photo_dir` are not mass-assignable).
+     *
+     * @param string $userId User.
+     * @param string $dir Folder of the file, relative to the storage root.
+     * @param string $file File name.
+     * @return bool Whether it was saved.
+     */
+    public function setPhoto(string $userId, string $dir, string $file): bool
+    {
+        $user = $this->find('photo', userId: $userId)->firstOrFail();
+        $user->patch(['photo_dir' => $dir, 'photo' => $file], ['guard' => false]);
+
+        return $this->save($user, ['checkRules' => false]) !== false;
+    }
+
+    /**
+     * @param string $userId User.
+     * @return void
+     */
+    public function clearPhoto(string $userId): void
+    {
+        $this->updateQuery()->set(['photo' => null, 'photo_dir' => null])->where(['id' => $userId])->execute();
+    }
+
+    /**
      * The photo columns of one user (photo UseCases, App\UseCase\Users).
      *
      * @param \Cake\ORM\Query\SelectQuery<\App\Model\Entity\User> $query Query.
