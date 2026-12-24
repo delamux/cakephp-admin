@@ -5,7 +5,6 @@ namespace App\Model\Table;
 
 use App\Model\Entity\User;
 use App\Service\UserRoleManager;
-use App\Storage\Uploads;
 use ArrayAccess;
 use ArrayObject;
 use Cake\Collection\CollectionInterface;
@@ -69,19 +68,6 @@ class UsersTable extends BaseUsersTable
         parent::initialize($config);
         // CakeDC's entity (password hashing, hidden fields) with the 2FA columns not mass-assignable
         $this->setEntityClass(User::class);
-    }
-
-    /**
-     * Deleting a user deletes all its files (`users/<id>/`).
-     *
-     * @param \Cake\Event\EventInterface<\Cake\ORM\Table> $event Event.
-     * @param \App\Model\Entity\User $entity User.
-     * @param \ArrayObject<string, mixed> $options Options.
-     * @return void
-     */
-    public function afterDelete(EventInterface $event, EntityInterface $entity, ArrayObject $options): void
-    {
-        Uploads::deleteRecord($this->getTable(), (string)$entity->get('id'));
     }
 
     /**

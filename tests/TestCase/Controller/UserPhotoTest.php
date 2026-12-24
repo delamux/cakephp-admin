@@ -226,6 +226,23 @@ class UserPhotoTest extends TestCase
         $this->assertDirectoryDoesNotExist($this->root . 'users' . DS . $user->id, 'Whole record folder gone');
     }
 
+    public function testARolledBackUserDeletionKeepsItsFiles(): void
+    {
+        $user = $this->createUser();
+        $this->signIn($user);
+        $this->post('/user-photo/update', ['photo' => $this->upload()]);
+        $file = $this->storedFile($user);
+        $users = $this->fetchTable('Users');
+
+        $users->getConnection()->transactional(function () use ($users, $user): bool {
+            $users->deleteOrFail($this->fresh($user));
+
+            return false;
+        });
+
+        $this->assertFileExists($file);
+    }
+
     public function testTheNamingConventionIsGenericForAnyTableAndField(): void
     {
         $config = Uploads::imageField('logo');

@@ -18,6 +18,7 @@ namespace App;
 
 use App\Account\AccountActivityListener;
 use App\Account\ActivityLog;
+use App\Account\UserFilesListener;
 use App\Command\ActivityPurgeCommand;
 use App\Command\MaintenanceCommand;
 use App\Command\PermissionsPurgeCommand;
@@ -106,6 +107,9 @@ class Application extends BaseApplication
             $events->on(new AccountActivityListener());
             // Failed queue jobs to the error log (App\Queue\QueueFailureListener)
             $events->on(new QueueFailureListener());
+            // Deleting a user deletes its files once committed (App\Account\UserFilesListener)
+            $images = fn(): ImageStoragePort => $this->getContainer()->get(ImageStoragePort::class);
+            $events->on(new UserFilesListener($images));
             self::$activityListenerOn[$events] = true;
         }
         $this->addPlugin(Plugin::class);
