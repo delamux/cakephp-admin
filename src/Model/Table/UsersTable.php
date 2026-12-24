@@ -6,6 +6,7 @@ namespace App\Model\Table;
 use App\Model\Entity\User;
 use App\Service\UserRoleManager;
 use App\Storage\Uploads;
+use ArrayAccess;
 use ArrayObject;
 use Cake\Collection\CollectionInterface;
 use Cake\Core\Configure;
@@ -232,6 +233,24 @@ class UsersTable extends BaseUsersTable
         $data = $this->additionalData($id);
 
         return !empty($data['webauthn_credentials']) && empty($data['webauthn_passkey']);
+    }
+
+    /**
+     * Own photo always; another user's only for an admin who may manage that account (never a
+     * superadmin's unless the actor is one; App\Service\UserRoleManager::canManage()).
+     *
+     * @param \ArrayAccess<string, mixed>|array<string, mixed> $actor Signed-in user.
+     * @param string $userId Target user.
+     * @return bool
+     */
+    public function canChangePhotoOf(ArrayAccess|array $actor, string $userId): bool
+    {
+        if ((string)($actor['id'] ?? '') === $userId) {
+            return true;
+        }
+        $target = $this->find()->select(['id', 'role', 'is_superuser'])->where(['id' => $userId])->first();
+
+        return $target !== null && UserRoleManager::fromConfig()->canManage($actor, $target);
     }
 
     /**
