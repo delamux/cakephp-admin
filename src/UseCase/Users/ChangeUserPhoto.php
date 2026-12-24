@@ -8,11 +8,9 @@ use App\Domain\Storage\StorageKey;
 use App\Domain\Users\PhotoRejected;
 use App\Model\Table\UsersTable;
 use App\Storage\ImageProcessor;
-use App\Storage\Uploads;
 use App\UseCase\Port\ImageStorageFailed;
 use App\UseCase\Port\ImageStoragePort;
 use ArrayAccess;
-use Cake\Datasource\EntityInterface;
 use Psr\Http\Message\UploadedFileInterface;
 
 /**
@@ -77,61 +75,5 @@ final class ChangeUserPhoto
             $this->images->delete($previous->path());
         }
         $this->activity->record($userId, ActivityLog::PHOTO_CHANGED, actorId: (string)($actor['id'] ?? ''));
-    }
-
-    /**
-     * @deprecated Until UserPhotoController calls execute() (photo-storage-port task 5.1).
-     * @param \ArrayAccess<string, mixed>|array<string, mixed> $actor Signed-in user.
-     * @param string $userId Target user.
-     * @param \Psr\Http\Message\UploadedFileInterface|null $file Upload.
-     * @return string|null Error for the user, null when the photo was changed.
-     */
-    public function change(ArrayAccess|array $actor, string $userId, ?UploadedFileInterface $file): ?string
-    {
-        try {
-            $this->execute($actor, $userId, $file);
-        } catch (PhotoRejected $e) {
-            return $e->getMessage();
-        }
-
-        return null;
-    }
-
-    /**
-     * @deprecated Until RemoveUserPhoto exists (photo-storage-port task 4.4).
-     * @param \ArrayAccess<string, mixed>|array<string, mixed> $actor Signed-in user.
-     * @param string $userId Target user.
-     * @return string|null Error for the user, null when removed (or there was none).
-     */
-    public function remove(ArrayAccess|array $actor, string $userId): ?string
-    {
-        if (!$this->users->canChangePhotoOf($actor, $userId)) {
-            return __('You cannot change the photo of this user.');
-        }
-        $user = $this->users->find('photo', userId: $userId)->firstOrFail();
-        if (!$user->get('photo')) {
-            return null;
-        }
-        Uploads::delete($user->get('photo_dir'), $user->get('photo'));
-        $this->users->clearPhoto($userId);
-        $this->activity->record($userId, ActivityLog::PHOTO_REMOVED, actorId: (string)($actor['id'] ?? ''));
-
-        return null;
-    }
-
-    /**
-     * @deprecated Until OpenUserPhoto exists (photo-storage-port task 4.5).
-     * @param string $userId User.
-     * @return array{path: string, file: string}|null The stored photo, if any.
-     */
-    public function stored(string $userId): ?array
-    {
-        $user = $this->users->find('photo', userId: $userId)->first();
-        if (!$user instanceof EntityInterface) {
-            return null;
-        }
-        $path = Uploads::path($user->get('photo_dir'), $user->get('photo'));
-
-        return $path === null ? null : ['path' => $path, 'file' => (string)$user->get('photo')];
     }
 }

@@ -4,15 +4,18 @@ declare(strict_types=1);
 namespace App\Test\TestCase\Controller;
 
 use App\Account\ActivityLog;
+use App\Model\Table\UsersTable;
 use App\Storage\Uploads;
+use App\Test\TestCase\ImageUploadTrait;
 use App\Test\TestCase\PermissionsTestTrait;
 use App\Test\TestCase\UserFactoryTrait;
 use Cake\Core\Configure;
+use Cake\Event\EventInterface;
+use Cake\Event\EventManager;
 use Cake\TestSuite\IntegrationTestTrait;
 use Cake\TestSuite\TestCase;
 use CakeDC\Users\Model\Entity\User;
 use FilesystemIterator;
-use Laminas\Diactoros\UploadedFile;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 
@@ -24,6 +27,7 @@ use RecursiveIteratorIterator;
  */
 class UserPhotoTest extends TestCase
 {
+    use ImageUploadTrait;
     use IntegrationTestTrait;
     use PermissionsTestTrait;
     use UserFactoryTrait;
@@ -33,11 +37,6 @@ class UserPhotoTest extends TestCase
     ];
 
     private string $root;
-
-    /**
-     * @var list<string>
-     */
-    private array $tmpFiles = [];
 
     protected function setUp(): void
     {
@@ -52,11 +51,7 @@ class UserPhotoTest extends TestCase
 
     protected function tearDown(): void
     {
-        foreach ($this->tmpFiles as $file) {
-            if (is_file($file)) {
-                unlink($file);
-            }
-        }
+        $this->deleteUploads();
         if (is_dir($this->root)) {
             $items = new RecursiveIteratorIterator(
                 new RecursiveDirectoryIterator($this->root, FilesystemIterator::SKIP_DOTS),
@@ -68,33 +63,6 @@ class UserPhotoTest extends TestCase
             rmdir($this->root);
         }
         parent::tearDown();
-    }
-
-    /**
-     * A real image file of the given type and size, as the browser would upload it.
-     */
-    private function upload(string $type = 'jpeg', int $width = 600, int $height = 400): UploadedFile
-    {
-        $path = (string)tempnam(sys_get_temp_dir(), 'photo');
-        $this->tmpFiles[] = $path;
-        $image = imagecreatetruecolor($width, $height);
-        imagefill($image, 0, 0, (int)imagecolorallocate($image, 200, 30, 30));
-        match ($type) {
-            'jpeg' => imagejpeg($image, $path),
-            'png' => imagepng($image, $path),
-            'gif' => imagegif($image, $path),
-        };
-
-        return new UploadedFile($path, (int)filesize($path), UPLOAD_ERR_OK, 'Mi foto DNI.' . $type, 'image/' . $type);
-    }
-
-    private function fileUpload(string $contents, string $clientName, string $mime): UploadedFile
-    {
-        $path = (string)tempnam(sys_get_temp_dir(), 'photo');
-        $this->tmpFiles[] = $path;
-        file_put_contents($path, $contents);
-
-        return new UploadedFile($path, strlen($contents), UPLOAD_ERR_OK, $clientName, $mime);
     }
 
     private function fresh(User $user): User
@@ -172,6 +140,32 @@ class UserPhotoTest extends TestCase
         $this->assertFileDoesNotExist($second);
         $this->assertNull($this->fresh($user)->get('photo'));
         $this->assertNull($this->fresh($user)->get('photo_dir'));
+    }
+
+    public function testAPhotoThatCannotBeSavedKeepsThePreviousOne(): void
+    {
+        $user = $this->createUser();
+        $this->signIn($user);
+        $this->post('/user-photo/update', ['photo' => $this->upload()]);
+        $first = $this->storedFile($user);
+        // Global: every request builds its own table locator
+        EventManager::instance()->on('Model.beforeSave', function (EventInterface $event): void {
+            if ($event->getSubject() instanceof UsersTable) {
+                $event->stopPropagation();
+                $event->setResult(false);
+            }
+        });
+
+        $this->post('/user-photo/update', ['photo' => $this->upload('png')]);
+
+        $this->assertFlashMessage('The photo could not be saved. Try again.');
+        $this->assertSame($first, $this->storedFile($user));
+        $this->assertFileExists($first);
+        $this->assertSame(
+            [basename($first)],
+            array_values(array_diff((array)scandir(dirname($first)), ['.', '..'])),
+            'No orphan file left',
+        );
     }
 
     public function testAdminsChangeOtherUsersPhotosButNotASuperadminsAndUsersOnlyTheirOwn(): void
